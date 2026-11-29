@@ -182,6 +182,18 @@
   .ranking-nav button:hover:not(:disabled) { background: #4a6a9a; }
   .ranking-nav button:disabled { background: #2a3a52; color: #555; cursor: default; }
   .ranking-nav .page-info { font-size: 0.8em; color: #888; white-space: nowrap; }
+  .ranking-search {
+    width: 100%;
+    box-sizing: border-box;
+    margin-bottom: 10px;
+    padding: 6px 10px;
+    border: 1px solid #3a3a52;
+    border-radius: 5px;
+    background: #1e1e2e;
+    color: #e0e0e0;
+    font-size: 0.85em;
+  }
+  .ranking-search:focus { outline: none; border-color: #4a6a9a; }
   .ranking-table {
     width: 100%;
     border-collapse: collapse;
@@ -250,6 +262,7 @@
     <div class="ranking-section">
       <div class="ranking-title">User Ranking</div>
       <p class="ranking-desc">Sorted by (UniqueAC, Total Solving Time)</p>
+      <input type="search" class="ranking-search" id="rank-search" placeholder="ユーザー検索（前方一致）" autocomplete="off">
       <table class="ranking-table">
         <thead>
           <tr>
@@ -458,13 +471,20 @@
     return '';
   }
 
+  let rankQuery = '';
+
   function renderRanking() {
     const tbody = document.getElementById('ranking-body');
-    const totalPages = Math.ceil(rankingData.length / PAGE_SIZE);
+    const q = rankQuery.toLowerCase();
+    const data = q ? rankingData.filter(r => r.username.toLowerCase().startsWith(q)) : rankingData;
+    const totalPages = Math.ceil(data.length / PAGE_SIZE);
     const start = rankPage * PAGE_SIZE;
-    const page = rankingData.slice(start, start + PAGE_SIZE);
+    const page = data.slice(start, start + PAGE_SIZE);
 
     tbody.innerHTML = '';
+    if (data.length === 0 && rankingData.length > 0) {
+      tbody.innerHTML = '<tr><td colspan="4" style="color:#888;text-align:center;padding:12px;">該当ユーザーなし</td></tr>';
+    }
     page.forEach(({ rank, username, unique_ac, total_minutes }) => {
       const tr = document.createElement('tr');
       tr.innerHTML = `
@@ -477,7 +497,7 @@
     });
 
     document.getElementById('rank-page-info').textContent =
-      `${start + 1}–${Math.min(start + PAGE_SIZE, rankingData.length)} / ${rankingData.length}`;
+      `${data.length ? start + 1 : 0}–${Math.min(start + PAGE_SIZE, data.length)} / ${data.length}`;
     document.getElementById('rank-prev').disabled = rankPage === 0;
     document.getElementById('rank-next').disabled = rankPage >= totalPages - 1;
   }
@@ -594,6 +614,16 @@
 
   document.getElementById('rank-prev').addEventListener('click', () => { rankPage--; renderRanking(); });
   document.getElementById('rank-next').addEventListener('click', () => { rankPage++; renderRanking(); });
+
+  let rankSearchTimer = null;
+  document.getElementById('rank-search').addEventListener('input', e => {
+    clearTimeout(rankSearchTimer);
+    rankSearchTimer = setTimeout(() => {
+      rankQuery = e.target.value.trim();
+      rankPage = 0;
+      renderRanking();
+    }, 1000);
+  });
 
   fetch('data/unique_ac_ranking.csv')
     .then(r => r.text())
